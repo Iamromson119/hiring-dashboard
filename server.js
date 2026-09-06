@@ -10,36 +10,62 @@ mongoose.connect("mongodb://127.0.0.1:27017/hiring_dashboard")
   .then(() => console.log("MongoDB Connected"))
   .catch(err => console.log(err));
 
-const Candidate = mongoose.model("Candidate", {
+const candidateSchema = new mongoose.Schema({
   name: String,
   email: String,
   role: String,
-  stage: String
-});
+  stage: { type: String, default: "Applied" }
+}, { timestamps: true });
 
-// Get all candidates
+const Candidate = mongoose.model("Candidate", candidateSchema);
+
+const STAGES = ["Applied", "Interview", "Offer", "Hired", "Rejected"];
+
 app.get("/candidates", async (req, res) => {
-  const data = await Candidate.find();
-  res.json(data);
+  try {
+    const data = await Candidate.find().sort({ createdAt: -1 });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: "Could not fetch candidates" });
+  }
 });
 
-// Add candidate
 app.post("/candidates", async (req, res) => {
-  const candidate = new Candidate(req.body);
-  await candidate.save();
-  res.json(candidate);
+  try {
+    const { name, email, role } = req.body;
+    if (!name || !email || !role) {
+      return res.status(400).json({ error: "Name, email and role are required" });
+    }
+    const candidate = new Candidate({ name, email, role, stage: "Applied" });
+    await candidate.save();
+    res.status(201).json(candidate);
+  } catch (err) {
+    res.status(500).json({ error: "Could not add candidate" });
+  }
 });
 
-// Update stage
 app.put("/candidates/:id", async (req, res) => {
-  await Candidate.findByIdAndUpdate(req.params.id, { stage: req.body.stage });
-  res.send("Updated");
+  try {
+    const { stage } = req.body;
+    if (!STAGES.includes(stage)) {
+      return res.status(400).json({ error: "Invalid stage" });
+    }
+    const updated = await Candidate.findByIdAndUpdate(req.params.id, { stage }, { new: true });
+    if (!updated) return res.status(404).json({ error: "Candidate not found" });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: "Could not update candidate" });
+  }
 });
 
-// Delete candidate
 app.delete("/candidates/:id", async (req, res) => {
-  await Candidate.findByIdAndDelete(req.params.id);
-  res.send("Deleted");
+  try {
+    const deleted = await Candidate.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: "Candidate not found" });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Could not delete candidate" });
+  }
 });
 
 app.listen(5000, () => console.log("Server running on 5000"));
