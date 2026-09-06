@@ -6,7 +6,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-mongoose.connect("mongodb://127.0.0.1:27017/hiring_dashboard")
+mongoose.connect("mongodb://localhost:27017/hiring_dashboard")
   .then(() => console.log("MongoDB Connected"))
   .catch(err => console.log(err));
 
